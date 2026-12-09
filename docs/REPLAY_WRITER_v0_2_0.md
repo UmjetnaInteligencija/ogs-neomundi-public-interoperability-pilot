@@ -22,10 +22,12 @@ parent directory must already exist. Ordinary I/O failures propagate as
 nonzero exits. The protection assumes a trusted local workspace; it is not
 an adversarial filesystem sandbox or a crash-atomic publication protocol.
 
-The integrity preflight checks the complete preserved five-case handoff.
-The successor keeps the original verifier's input traversal and comparison
-logic. It does not introduce a general admission validator or independently
-establish input completeness without that preflight.
+The separate integrity preflight remains necessary for complete package
+integrity verification. The revised draft writer also checks its fixed
+five-case payload inventory and one-to-one result and receipt inventories
+before producing an output. Incomplete case sets are rejected without
+creating an output file or reporting success. This is a pilot-specific
+completeness check, not a general evidence-admission validator.
 
 ## Exact behavior changes
 
@@ -49,7 +51,8 @@ versus successor output, simulated Windows CRLF defaults, an independent
 post-generation CRLF transformation, repeatability and locale modes, all five
 classification mismatches, payload and receipt hash tampering, destination
 protection, version reporting, historical byte preservation, identical rule
-ASTs, and UTF-8 input under an ASCII locale.
+ASTs, and UTF-8 input under an ASCII locale. The revised draft adds completeness
+checks for missing payload and reference records.
 
 The simulation runs both actual scripts with `pathlib.Path.open` patched to
 map an unspecified writer newline to CRLF. Explicit newline arguments are
@@ -78,7 +81,11 @@ CRLF result instead has 2,382 bytes despite identical parsed JSON.
 The intended compatibility target is CPython 3.11-3.13 on Linux, Windows,
 and macOS. Native confirmation remains required on each platform/version
 before claiming a fully executed matrix. The initial controlled run covers
-Linux / CPython 3.12.14 plus labeled CRLF and locale simulations.
+Linux / CPython 3.12.14 plus labeled CRLF and locale simulations. A
+separate hosted workflow now requests native Linux, Windows, and macOS
+runner tests on CPython 3.12. Its results apply only to the exact tested
+commit and runner versions, and remain pending until the jobs complete.
+This workflow does not establish independent custody.
 
 Explicit encoding and LF remove the identified output-serialization
 dependency. This is not a general JSON canonicalization specification: it

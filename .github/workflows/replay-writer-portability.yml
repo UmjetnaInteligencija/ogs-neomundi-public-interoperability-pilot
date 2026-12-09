@@ -1,0 +1,49 @@
+name: Replay writer native OS qualification
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify_and_replay_v0_2_0.py'
+      - 'tests/test_replay_byte_stability_v0_2_0.py'
+      - 'docs/REPLAY_WRITER_v0_2_0.md'
+      - 'evidence/neomundi-corrected-replay-2026-10-01/**'
+      - '.github/workflows/replay-writer-portability.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONOPTIMIZE: '0'
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+
+jobs:
+  native-replay:
+    name: Native replay writer (${{ matrix.os }}, Python 3.12)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - name: Check out exact tested revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Python 3.12
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Record exact source commit
+        run: git rev-parse HEAD
+      - name: Record actual native environment
+        run: python -c "import platform,sys; print(platform.platform()); print(sys.version)"
+      - name: Verify replay bytes and five-case completeness
+        run: python tests/test_replay_byte_stability_v0_2_0.py
+      - name: Confirm no tracked historical evidence changed
+        run: git diff --exit-code -- evidence/neomundi-corrected-replay-2026-10-01

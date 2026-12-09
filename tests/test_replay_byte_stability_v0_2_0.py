@@ -223,5 +223,34 @@ class ReplayByteStability(unittest.TestCase):
         output.read_bytes().decode("utf-8", errors="strict")
 
 
+    def assert_incomplete_rejected(self):
+        proc, output = self.run_writer()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse(output.exists())
+        self.assertNotIn(b'"verdict": "PASS"', proc.stdout)
+
+    def test_16_requires_all_five_payloads(self):
+        next((self.repo / FIXTURE / "payloads").glob("*.json")).unlink()
+        self.assert_incomplete_rejected()
+
+    def test_17_requires_payload_inventory(self):
+        shutil.rmtree(self.repo / FIXTURE / "payloads")
+        self.assert_incomplete_rejected()
+
+    def test_18_requires_complete_result_records(self):
+        path = self.repo / FIXTURE / "evidence/NEOMUNDI_OGS_SYNTHETIC_PILOT_RESULTS_v0_1_1_CORRECTED.json"
+        value = self.read_json(path)
+        value["results"].pop()
+        self.write_json(path, value)
+        self.assert_incomplete_rejected()
+
+    def test_19_requires_complete_receipt_records(self):
+        path = self.repo / FIXTURE / "evidence/NEOMUNDI_OGS_CAOM_LITE_RECEIPT_BUNDLE_v0_1_1_CORRECTED.json"
+        value = self.read_json(path)
+        value["receipts"].pop()
+        self.write_json(path, value)
+        self.assert_incomplete_rejected()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

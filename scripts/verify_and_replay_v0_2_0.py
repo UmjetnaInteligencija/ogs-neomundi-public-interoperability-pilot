@@ -17,11 +17,37 @@ if output == HISTORICAL or HISTORICAL in output.parents:
     parser.error("output must be outside the preserved historical handoff")
 if output.exists():
     parser.error("output already exists; choose a new path")
+# This versioned pilot has exactly these five immutable synthetic case identities.
+# Completeness is required even when the separate package-integrity check is not run.
+EXPECTED_CASES = (
+    "01_stable_but_fragile.json",
+    "02_variable_and_uncertain.json",
+    "03_supported_but_limited.json",
+    "04_contradiction_or_overclaim.json",
+    "05_partial_measurement.json",
+)
 payload_dir=ROOT/"payloads"
+payloads=sorted(payload_dir.glob("*.json"))
+if (tuple(p.name for p in payloads) != EXPECTED_CASES or
+        any(not p.is_file() or p.is_symlink() for p in payloads)):
+    parser.error("expected the complete five-case payload inventory")
 results=json.loads((ROOT/"evidence"/"NEOMUNDI_OGS_SYNTHETIC_PILOT_RESULTS_v0_1_1_CORRECTED.json").read_text(encoding="utf-8-sig"))
 receipts=json.loads((ROOT/"evidence"/"NEOMUNDI_OGS_CAOM_LITE_RECEIPT_BUNDLE_v0_1_1_CORRECTED.json").read_text(encoding="utf-8-sig"))
-result_by_file={x["file"]:x for x in results["results"]}
-receipt_by_file={x["source_file"]:x for x in receipts["receipts"]}
+def complete_index(rows, identity_field):
+    if not isinstance(rows, list) or len(rows) != len(EXPECTED_CASES):
+        parser.error("expected exactly five reference records")
+    try:
+        identities = [row[identity_field] for row in rows]
+        if sorted(identities) != list(EXPECTED_CASES):
+            parser.error("reference inventory does not match the five expected cases")
+    except (KeyError, TypeError):
+        parser.error("invalid reference case identity")
+    return {row[identity_field]: row for row in rows}
+
+if results.get("payload_count") != len(EXPECTED_CASES):
+    parser.error("expected the declared five-case result inventory")
+result_by_file=complete_index(results.get("results"), "file")
+receipt_by_file=complete_index(receipts.get("receipts"), "source_file")
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 def classify(obj):
@@ -39,7 +65,7 @@ def classify(obj):
     raise ValueError("unmapped payload")
 fail=[]
 records=[]
-for p in sorted(payload_dir.glob("*.json")):
+for p in payloads:
     obj=json.loads(p.read_text(encoding="utf-8-sig"))
     observed=classify(obj)
     rr=result_by_file[p.name]; rc=receipt_by_file[p.name]
